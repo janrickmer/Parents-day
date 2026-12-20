@@ -1,6 +1,9 @@
 node_modules/
 test-results/
 tests/e2e/output/
+# Bau für den eigenen Server (npm run build) und Daten der Laufzeit in der Entwicklung (npm start)
+public/
+.daten/
 .DS_Store
 
 # Arbeitsdateien der Design-Werkzeuge. Nicht einchecken: GitHub Pages veröffentlicht das ganze Repository

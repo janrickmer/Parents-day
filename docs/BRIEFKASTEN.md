@@ -8,6 +8,8 @@ Derselbe Dienst bewahrt auch die **Cloud-Sicherung** der Lehrkräfte auf: ihren 
 
 **Sie betreiben den Briefkasten schon?** Für die Cloud-Sicherung brauchen Sie die neue Fassung des Workers. Wie Sie sie einspielen, steht unter [Worker aktualisieren](#worker-aktualisieren).
 
+**Betrieb bei Cloudflare bis zum Umzug.** Heute laufen Briefkasten und Cloud-Sicherung bei Cloudflare, und diese Anleitung gilt dafür unverändert. Geplant ist der Umzug auf den eigenen IONOS-Server der Lehrkraft, nach der Umstellung von Unterricks: Der Server übernimmt dann die Daten (zusätzlich verschlüsselt), die Adresse der Seite bleibt, und Worker und Datenbank bei Cloudflare werden danach gelöscht. Wie das abläuft und wer was tut, steht in [`SERVER.md`](SERVER.md).
+
 ## Inhalt
 
 1. [Was ist der digitale Briefkasten?](#was-ist-der-digitale-briefkasten)
@@ -248,7 +250,7 @@ Ab dann gilt der Schlüssel. Ändern oder löschen Sie ihn später, beginnen nur
 1. Öffnen Sie im Browser die Adresse Ihres Workers mit `/v1/health` am Ende, z. B.
    `https://parentsday-briefkasten.ihr-kontoname.workers.dev/v1/health`
    Dort muss stehen: `{"ok":true,"service":"ParentsDay-Briefkasten","version":4,"sync":3}`
-   (`"sync":3` heißt: Diese Fassung kennt die aktuelle Cloud-Sicherung. Steht dort eine kleinere `"version"` als 4, ist es eine ältere Fassung – siehe [Worker aktualisieren](#worker-aktualisieren).)
+   (`"sync":3` heißt: Diese Fassung kennt die aktuelle Cloud-Sicherung. Steht dort eine kleinere `"version"` als 4, ist es eine ältere Fassung – siehe [Worker aktualisieren](#worker-aktualisieren). Kurz vor dem Umzug auf den eigenen Server enthält die Datei die Umzugsschlüssel; dann steht dort `"version":5`.)
 2. Prüfen Sie die Datenbank mit dieser Adresse (32-mal der Buchstabe A):
    `https://parentsday-briefkasten.ihr-kontoname.workers.dev/v1/directory/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA`
    * `{"found":false}` – richtig so: Die Datenbank ist verbunden. (Ältere Fassungen des Briefkastens antworten hier `{"error":"not-found"}` – auch das ist in Ordnung.)
@@ -267,16 +269,16 @@ Eine neue `workers.dev`-Adresse ist manchmal erst nach einigen Minuten erreichba
 
 Geben Sie die Adresse des Workers an die Person, die die ParentsDay-Dateien pflegt, oder ändern Sie selbst zwei Dateien:
 
-1. **`js/config.js`**: Adresse bei `MAILBOX_URL` eintragen – ohne `/v1` und ohne Schrägstrich am Ende:
+1. **`js/config.js`**: Adresse bei `CLOUDFLARE_URL` eintragen – ohne `/v1` und ohne Schrägstrich am Ende (daraus ergibt sich auf GitHub Pages `MAILBOX_URL`):
    ```js
-   export const MAILBOX_URL = 'https://parentsday-briefkasten.ihr-kontoname.workers.dev';
+   const CLOUDFLARE_URL = 'https://parentsday-briefkasten.ihr-kontoname.workers.dev';
    ```
 2. **`index.html`**: In der Zeile mit `Content-Security-Policy` dieselbe Adresse bei `connect-src` ergänzen. Aus `connect-src 'self'` wird:
    ```
    connect-src 'self' https://parentsday-briefkasten.ihr-kontoname.workers.dev
    ```
    Ohne diesen Eintrag blockiert der Browser die Verbindung, und ParentsDay meldet „Der digitale Briefkasten ist gerade nicht erreichbar“. Wer die Tests des Projekts laufen lässt: `npm test` prüft, dass beide Einträge zusammenpassen.
-3. Veröffentlichen Sie die geänderten Dateien wie gewohnt (bei GitHub Pages: auf den Branch `main` hochladen).
+3. Veröffentlichen Sie die geänderten Dateien wie gewohnt (bei GitHub Pages: auf den Branch hochladen, den Pages veröffentlicht – hier `claude/parentsday-portal-qwf6m6`).
 
 **Kontrolle:** Bei der Registrierung fragt ParentsDay jetzt nach einem Passwort für die Cloud-Sicherung. Melden Sie sich als Lehrkraft an und öffnen Sie „Weitere Einstellungen“. Dort stehen jetzt die Karten „Cloud-Sicherung“ und „Digitaler Briefkasten“. Nach dem Erstellen von Elternbriefen können Sie dort auf „Verbindung prüfen“ klicken. Die Datenschutz-Hinweise von ParentsDay enthalten jetzt automatisch Abschnitte zur Cloud-Sicherung und zum Briefkasten.
 
@@ -290,11 +292,12 @@ Geben Sie die Adresse des Workers an die Person, die die ParentsDay-Dateien pfle
 2. Wählen Sie im linken Menü „Workers & Pages“ (ggf. unter „Compute“) und öffnen Sie den Worker **`parentsday-briefkasten`**.
 3. Klicken Sie auf „Edit code“ (bei manchen Konten ein Symbol „</>“ oben rechts).
 4. Klicken Sie in den Editor, markieren Sie den **gesamten** Text (Strg + A, am Mac Cmd + A) und löschen Sie ihn.
-5. Öffnen Sie die aktuelle Datei `worker/briefkasten.js` aus diesem Projekt (auf GitHub: Datei öffnen und über den Knopf „Copy raw file“ kopieren). Fügen Sie den **gesamten** Inhalt in den Editor ein. Zur Kontrolle: Die erste Zeile lautet `// ParentsDay-Briefkasten (Cloudflare Worker + D1-Datenbank)`, die letzte `};`.
+5. Öffnen Sie die Datei `worker/briefkasten.js` über den **Link, den Claude Ihnen nennt**. Er zeigt auf genau einen Commit (`https://github.com/janrickmer/Parents-day/blob/<40 Zeichen>/worker/briefkasten.js`), nicht auf den neuesten Stand des Branches – so fügen Sie genau die Fassung ein, die geprüft wurde. Ohne einen solchen Link nehmen Sie die aktuelle Datei. Kopieren Sie sie auf GitHub über den Knopf „Copy raw file“ und fügen Sie den **gesamten** Inhalt in den Editor ein. Zur Kontrolle: Die erste Zeile lautet `// ParentsDay-Briefkasten (Cloudflare Worker + D1-Datenbank)`, die letzte `};`.
 6. Klicken Sie auf „Deploy“ und bestätigen Sie, falls Cloudflare nachfragt.
 7. Öffnen Sie `https://parentsday-briefkasten.ihr-kontoname.workers.dev/v1/health`. Dort muss jetzt stehen:
    `{"ok":true,"service":"ParentsDay-Briefkasten","version":4,"sync":3}`
    Steht dort noch eine kleinere `"version"` als 4, läuft eine alte Fassung. Warten Sie einige Sekunden und laden Sie die Seite neu. Hilft das nicht, wiederholen Sie die Schritte 3 bis 6.
+   **Vor dem Umzug auf den eigenen Server:** Enthält die Datei die Umzugsschlüssel (Claude sagt Ihnen das zusammen mit dem Link), muss dort `"version":5` stehen. Zeigt sie weiter `"version":4`, ist die alte Fassung noch aktiv oder eine andere Datei eingefügt – wiederholen Sie die Schritte 3 bis 6 mit dem Link.
 8. Prüfen Sie zum Schluss die Datenbank wie in [Schritt 7](#schritt-7-testen), Punkt 2 und 3. Die Adresse mit `/v1/sync/AAAA…` muss `{"error":"forbidden"}` zeigen.
 9. Empfohlen, falls noch nicht geschehen: Legen Sie das Secret `IP_HASH_KEY` an, wie in [Schritt 6](#schritt-6-optional-erlaubte-web-adressen-und-weitere-einstellungen) beschrieben.
 
@@ -360,6 +363,8 @@ Bitte klären Sie den Einsatz vorher mit der bzw. dem Datenschutzbeauftragten Ih
 * Den Inhalt der Rückmeldungen und der Cloud-Sicherungen kann Cloudflare nicht lesen.
 * Cloudflare bietet für Worker Protokolle an („Observability“ bzw. „Workers Logs“). Sind sie eingeschaltet, speichert Cloudflare Angaben zu jeder Anfrage für einige Tage. Der Briefkasten braucht diese Protokolle nicht. Prüfen Sie in den Einstellungen des Workers, ob sie eingeschaltet sind, und schalten Sie sie bei Bedarf aus.
 
+**Beim Umzug auf den eigenen Server** gibt der Worker die Tabellen `messages`, `directory`, `backups` und `backup_chunks` einmal an den Server heraus: nur auf Anfragen mit dessen Signatur und nur für ihn verschlüsselt; `cloud_limits` und `meta` nie. Diese Wege gibt es erst, wenn die Umzugsschlüssel eingetragen sind, und nur bis zum Datum `UMZUG_BIS`. Danach ist der Worker dauerhaft eingefroren (Lesen geht noch, Schreiben nicht) und wird frühestens 7 Tage nach dem Umschalten samt Datenbank gelöscht; Cloudflare kann eine Kopie (Time Travel) noch bis zu 30 Tage aufheben. Ab dem Umschalten gelten die Datenschutz-Hinweise für den eigenen Server. Einzelheiten: [`SERVER.md`](SERVER.md#umzug-und-umschalten).
+
 ## Was passiert bei einem Ausfall?
 
 Ist der Briefkasten nicht erreichbar – wegen einer Störung, weil die kostenlose Grenze erreicht ist oder weil die Adresse falsch eingetragen ist –, geht nichts verloren:
@@ -370,7 +375,7 @@ Ist der Briefkasten nicht erreichbar – wegen einer Störung, weil die kostenlo
 * **Cloud-Sicherung:** Lehrkräfte arbeiten ganz normal weiter, alles bleibt in ihrem Browser gespeichert. Die Kopfzeile zeigt „Cloud nicht erreichbar – wird nachgeholt“. ParentsDay versucht es nach 15 und 30 Sekunden, nach 1 und 2 Minuten und danach alle 5 Minuten erneut, außerdem sofort, wenn das Gerät wieder online ist. Wer sich während des Ausfalls an einem Gerät anmeldet, auf dem die Cloud-Sicherung noch nicht verbunden ist, arbeitet mit dem Stand dieses Geräts. Die Anmeldung mit Passwort braucht an einem Gerät, auf dem die Cloud-Sicherung noch nicht eingerichtet ist, den Dienst: ParentsDay meldet, dass die Cloud-Sicherung gerade nicht erreichbar ist, und bietet die Anmeldung mit dem Registrierungscode an (oder mit der Registrierungs-PDF). An einem Gerät, auf dem die Cloud-Sicherung mit diesem Passwort schon eingerichtet ist (Passwort gemerkt oder nicht), klappt die Anmeldung mit Passwort auch ohne Verbindung; abgeglichen wird, sobald der Dienst wieder erreichbar ist. Haben später zwei Geräte verschiedene Stände, fragt ParentsDay, welcher gelten soll.
 * Beim **Abmelden** lädt ParentsDay offene Änderungen noch hoch. Geht das nicht, weist ParentsDay darauf hin. Die Daten bleiben dann auf dem Gerät und werden beim nächsten Anmelden dort gesichert.
 
-Soll der Briefkasten dauerhaft abgeschaltet werden, setzen Sie in `js/config.js` wieder `MAILBOX_URL = ''`. ParentsDay arbeitet dann wie vor der Einrichtung, also auch ohne Cloud-Sicherung.
+Soll der Briefkasten dauerhaft abgeschaltet werden, setzen Sie in `js/config.js` wieder `CLOUDFLARE_URL = ''`. ParentsDay arbeitet dann wie vor der Einrichtung, also auch ohne Cloud-Sicherung.
 
 **Schlüssel verloren?** Mit Cloud-Sicherung steckt der Schlüssel in ihr: Nach der Anmeldung mit Passwort ist er auf jedem Gerät wieder da. Löscht eine Lehrkraft **ohne** Cloud-Sicherung ihre Browserdaten und hat keinen Zwischenstand gespeichert, kann niemand mehr die Rückmeldungen in ihrem Briefkasten lesen – auch Sie als Betreiber nicht. Die Eltern müssen ihre Rückmeldung dann erneut schicken. Erinnern Sie Lehrkräfte ohne Cloud-Sicherung deshalb daran, nach dem Erstellen der Elternbriefe einen Zwischenstand zu speichern. (Lädt eine Lehrkraft einen älteren Zwischenstand, der noch keinen Briefkasten enthält, behält ParentsDay den Briefkasten des Browsers. Enthält er einen anderen, warnt ParentsDay vor dem Laden.)
 
@@ -403,7 +408,7 @@ Soll der Briefkasten dauerhaft abgeschaltet werden, setzen Sie in `js/config.js`
    Eltern mit einem so alten Elternbrief finden den Briefkasten danach nicht mehr und nutzen den Weg per E-Mail. (Die Tabellen `backups`, `backup_chunks` und `cloud_limits` gibt es erst, wenn die aktuelle Fassung des Workers einmal aufgerufen wurde, z. B. mit der Prüfung aus Schritt 7, Punkt 2 oder 3. Vorher lassen Sie die letzten drei Befehle weg.)
    Bei monatlichem Aufräumen bleiben die Zähler (mit den Hashwerten der IP-Adressen) länger liegen als die drei Tage nach dem letzten Versuch, die die Datenschutz-Hinweise nennen. Richten Sie deshalb besser den Cron-Trigger ein.
 
-**Briefkasten ganz abschalten:** Löschen Sie im Dashboard den Worker und die Datenbank. Setzen Sie in `js/config.js` wieder `MAILBOX_URL = ''` und entfernen Sie die Adresse aus `connect-src` in `index.html`. Damit enden auch alle Cloud-Sicherungen. Die Lehrkräfte arbeiten mit dem Stand in ihrem Browser weiter. Wer an mehreren Geräten arbeitet, sollte vorher dort, wo der neueste Stand ist, einen Zwischenstand speichern.
+**Briefkasten ganz abschalten:** Löschen Sie im Dashboard den Worker und die Datenbank. Setzen Sie in `js/config.js` wieder `CLOUDFLARE_URL = ''` und entfernen Sie die Adresse aus `connect-src` in `index.html`. Damit enden auch alle Cloud-Sicherungen. Die Lehrkräfte arbeiten mit dem Stand in ihrem Browser weiter. Wer an mehreren Geräten arbeitet, sollte vorher dort, wo der neueste Stand ist, einen Zwischenstand speichern.
 
 ## Häufige Probleme
 
@@ -413,7 +418,7 @@ Soll der Briefkasten dauerhaft abgeschaltet werden, setzen Sie in `js/config.js`
 | `/v1/health` lädt nicht | Adresse falsch abgetippt, Worker nicht veröffentlicht („Deploy“) oder die `workers.dev`-Adresse ist noch nicht freigeschaltet. Einige Minuten warten und erneut versuchen. |
 | `{"error":"no-database"}` | Die Bindung `DB` fehlt oder ist anders geschrieben (Schritt 4). |
 | „Verbindung prüfen“ meldet „Verbindung in Ordnung“, beim Abrufen der Rückmeldungen erscheint aber „hat einen Fehler gemeldet“ | „Verbindung prüfen“ fragt nur `/v1/health` ab, die Datenbank prüft es nicht. Prüfen Sie die Datenbank wie in [Schritt 7](#schritt-7-testen), Punkt 2. Meist fehlt die Bindung `DB`, oder die kostenlose Tagesgrenze der Datenbank ist erreicht. |
-| In „Weitere Einstellungen“ fehlt die Karte „Digitaler Briefkasten“ bzw. „Cloud-Sicherung“ | `MAILBOX_URL` in `js/config.js` ist leer, oder der Browser zeigt noch die alte Fassung. Seite neu laden (Strg + F5). |
+| In „Weitere Einstellungen“ fehlt die Karte „Digitaler Briefkasten“ bzw. „Cloud-Sicherung“ | `CLOUDFLARE_URL` in `js/config.js` ist leer, oder der Browser zeigt noch die alte Fassung. Seite neu laden (Strg + F5). |
 | `/v1/health` zeigt eine kleinere `"version"` als 4 bzw. nicht `"sync":3` | Der Worker ist noch eine alte Fassung ohne bzw. mit einer Vorabfassung der Cloud-Sicherung. Spielen Sie die neue ein, siehe [Worker aktualisieren](#worker-aktualisieren). |
 | Die Kopfzeile der Lehrkraft zeigt „Cloud-Sicherung noch nicht verfügbar“, oder ParentsDay fragt beim Anmelden nicht nach der Cloud-Sicherung | Der Worker kennt die Cloud-Sicherung noch nicht (alte Fassung). Nach dem [Aktualisieren](#worker-aktualisieren) holt ParentsDay alles von selbst nach. |
 | „Für Ihre Cloud-Sicherung gab es zu viele Versuche mit einem falschen Passwort“ bzw. „Cloud-Sicherung vorübergehend gesperrt“ | Für diese Lehrkraft gab es zu viele Versuche, die Sicherung zu öffnen oder anzulegen: 10 in einer Stunde vom selben Anschluss oder 30 an einem Tag. Das kann auch jemand anderes gewesen sein, der Namen und Geburtsdatum kennt (siehe [Cloud-Sicherung der Lehrkräfte](#cloud-sicherung-der-lehrkräfte), Restrisiken). Öffnen und Einrichten auf einem neuen Gerät, die Anmeldung mit Passwort dort, „Passwort ändern“ und „Passwort vergessen?“ gehen ab der nächsten vollen Stunde bzw. am nächsten Tag (ab Mitternacht UTC) wieder. Anmelden kann sich die Lehrkraft bis dahin mit Registrierungs-PDF oder Registrierungscode. Geräte, die schon verbunden sind, gleichen weiter ab. Sie als Betreiber müssen nichts tun. (Im Notfall hebt `DELETE FROM cloud_limits;` in der Console der Datenbank alle Zählungen auf.) |
@@ -429,4 +434,4 @@ Soll der Briefkasten dauerhaft abgeschaltet werden, setzen Sie in `js/config.js`
 | Eltern-Rückmeldungen kommen nicht im Briefkasten an | Die Elternbriefe wurden vor der Einrichtung erstellt und enthalten noch keinen Briefkasten. Elternbriefe neu erstellen. |
 | Nach Mitternacht funktioniert wieder alles | Die kostenlose Tagesgrenze war erreicht (siehe [Kosten und Grenzen](#kosten-und-grenzen)). Kommt das öfter vor, obwohl wenig los ist, hat sie vielleicht jemand absichtlich aufgebraucht, siehe [Absichtlich aufgebrauchte Tagesgrenzen](#absichtlich-aufgebrauchte-tagesgrenzen). |
 
-Für Entwickler: `tests/e2e/mailbox-server.mjs` startet den Briefkasten lokal (mit einer Nachbildung der D1-Datenbank auf Basis von `node:sqlite`). `npm test` und `npm run test:e2e` prüfen ihn zusammen mit der Web-App, die Cloud-Sicherung in `tests/unit/cloud.test.mjs` (Schlüssel, Verschlüsselung und alle Endpunkte samt Grenzen) sowie `tests/e2e/cloud.test.mjs` (Abläufe mit zwei Geräten) und `tests/e2e/cloud-login.test.mjs` (Anmeldung mit Passwort). Die Tests erreichen nie den echten Worker: Ohne ausdrückliche Test-Adresse liefern sie die Seite ohne Dienst aus und blockieren jede Anfrage an `*.workers.dev`.
+Für Entwickler: `tests/e2e/mailbox-server.mjs` startet den Briefkasten lokal (mit der D1-Schnittstelle aus `server/d1.mjs` auf Basis von `node:sqlite`) – wie bei Cloudflare oder mit `mode: 'server'` wie auf dem eigenen Server. `npm test` und `npm run test:e2e` prüfen ihn zusammen mit der Web-App, die Cloud-Sicherung in `tests/unit/cloud.test.mjs` (Schlüssel, Verschlüsselung und alle Endpunkte samt Grenzen) sowie `tests/e2e/cloud.test.mjs` (Abläufe mit zwei Geräten) und `tests/e2e/cloud-login.test.mjs` (Anmeldung mit Passwort). Die Tests erreichen nie den echten Worker: Ohne ausdrückliche Test-Adresse liefern sie die Seite ohne Dienst aus und blockieren jede Anfrage an `*.workers.dev`.

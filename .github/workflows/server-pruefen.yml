@@ -1,0 +1,82 @@
+# Server prüfen (docs/SERVER.md, Abschnitt „Umzug und Umschalten“): fragt ParentsDay auf dem eigenen Server direkt unter dessen
+# IP-Adresse ab – unabhängig davon, wohin der DNS-Eintrag von parentsday.janrickmer.de gerade zeigt. Startet nur von Hand
+# (Actions → „Server prüfen“ → „Run workflow“), kein regelmäßiger Abruf. Geprüft wird nur, wenn unter der Adresse von unterricks.de
+# die Statusseite des Servers mit der eingegebenen Installationskennung antwortet (wie „Ports prüfen“ in Unterricks).
+# Caddy stellt das Zertifikat für parentsday.janrickmer.de erst aus, wenn der DNS-Eintrag auf den Server zeigt – vorher scheitert
+# die Prüfung mit „keine Antwort“.
+# Das Protokoll ist öffentlich: Es nennt nur Statuscodes, Fassung und Stand (Commit) – keine Adresse, keine Inhalte.
+name: Server prüfen
+
+on:
+  workflow_dispatch:
+    inputs:
+      kennung:
+        description: "Installationskennung des Servers (Statusseite, „Kennung“, z. B. 4niv-irj9-axv8) – geprüft wird nur, wenn sie passt"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  pruefen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: ParentsDay auf dem Server abfragen
+        env:
+          KENNUNG: ${{ inputs.kennung }}
+        run: |
+          set -euo pipefail
+          [[ "$KENNUNG" =~ ^[a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4}$ ]] || { echo "::error::Die Kennung hat nicht die Form xxxx-xxxx-xxxx"; exit 1; }
+          ip="$(getent ahostsv4 unterricks.de | awk 'NR==1 { print $1 }')"
+          [ -n "$ip" ] || { echo "::error::unterricks.de hat keine IPv4-Adresse"; exit 1; }
+          # Nur den eigenen Server abfragen: Unter genau dieser Adresse muss die Statusseite mit der angegebenen Kennung antworten
+          k="$(curl -fsS --max-time 20 --resolve "test.unterricks.de:443:$ip" https://test.unterricks.de/status/status.json 2> /dev/null | jq -r '.installation.kennung // empty' || true)"
+          [ "$k" = "$KENNUNG" ] || { echo "::error::Unter der Adresse von unterricks.de antwortet nicht der Server mit dieser Kennung – keine Prüfung"; exit 1; }
+          echo "Ziel ist der eigene Server (Kennung passt)."
+
+          name=parentsday.janrickmer.de
+          # holt https://$name$1 von genau dieser Adresse nach $2 und gibt nur den Statuscode aus (000 = keine Antwort)
+          hole() {
+            local code
+            code="$(curl -sS --max-time 20 --resolve "$name:443:$ip" -o "$2" -w '%{http_code}' "https://$name$1" 2> /dev/null || true)"
+            echo "${code:-000}"
+          }
+          fehler=0
+
+          h="$(hole /v1/health health.json)"
+          echo "/v1/health: $h"
+          if [ "$h" = 200 ]; then
+            jq -e '.ok == true and .service == "ParentsDay-Briefkasten" and .protection == 1' health.json > /dev/null \
+              || { echo "::error::/v1/health meldet nicht ok, ParentsDay-Briefkasten und protection 1"; fehler=1; }
+            echo "  Fassung $(jq -r '.version' health.json), Cloud-Sicherung $(jq -r '.sync' health.json), Stand $(jq -r '.stand // "–"' health.json)"
+          else
+            echo "::error::/v1/health antwortet nicht mit 200 (000: keine Antwort – vor der DNS-Umstellung gibt es noch kein Zertifikat)"
+            fehler=1
+          fi
+
+          v="$(hole /version.json version.json)"
+          echo "/version.json: $v"
+          if [ "$v" = 200 ]; then
+            stand="$(jq -r '.stand // empty' version.json 2> /dev/null || true)"
+            [[ "$stand" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::version.json enthält keinen Stand"; fehler=1; }
+            echo "  Stand der Seite: ${stand:-–}"
+            if [ "$h" = 200 ] && [ "$stand" != "$(jq -r '.stand // empty' health.json)" ]; then
+              echo "::error::Seite und Dienst haben verschiedene Stände"
+              fehler=1
+            fi
+          else
+            echo "::error::/version.json antwortet nicht mit 200"
+            fehler=1
+          fi
+
+          i="$(hole / index.html)"
+          echo "/: $i"
+          if [ "$i" = 200 ] && grep -q '<meta name="parentsday-dienst" content="eigen" />' index.html; then
+            echo "  Seite für den eigenen Server (Markierung vorhanden)"
+          else
+            echo "::error::Die Startseite fehlt oder ist nicht für den eigenen Server gebaut"
+            fehler=1
+          fi
+          exit "$fehler"

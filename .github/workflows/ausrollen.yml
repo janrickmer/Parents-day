@@ -1,0 +1,61 @@
+# Ausrollen (docs/SERVER.md, Abschnitt „Ausrollen“): Sind die Tests für einen Push auf den Pages-Branch (oder main) grün, rückt
+# der Branch `server` auf genau diesen Commit vor – nur vorwärts (fast-forward), nie mit --force. Den Branch `server` holt der
+# eigene Server alle zwei Minuten und rollt ihn aus, sobald ParentsDay dort eingetragen ist; bis dahin holt ihn niemand.
+# Dort warten Änderungen an server/, worker/, package.json und package-lock.json auf die Freigabe der Lehrkraft
+# (system.unterricks.de); Änderungen nur an der Seite gehen von selbst online.
+# Keine Secrets: Der Push läuft mit dem GITHUB_TOKEN dieses Laufs (startet keine weiteren Workflows). Das Protokoll ist öffentlich
+# und nennt nur Commits und Branches.
+# workflow_run startet nur mit der Fassung dieser Datei auf dem Standard-Branch des Repositorys (dem Pages-Branch).
+name: Ausrollen
+
+on:
+  workflow_run:
+    workflows: [Tests]
+    types: [completed]
+    branches: [claude/parentsday-portal-qwf6m6, main]
+
+permissions:
+  contents: write
+
+# nacheinander, nie gleichzeitig – ein älterer Lauf darf einen neueren nicht überholen
+concurrency:
+  group: ausrollen
+  cancel-in-progress: false
+
+jobs:
+  server:
+    # nur grüne Tests eines Pushs in dieses Repository (keine Pull Requests, keine Forks)
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+      - name: Branch server vorrücken (nur vorwärts)
+        env:
+          STAND: ${{ github.event.workflow_run.head_sha }}
+          ZWEIG: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          set -euo pipefail
+          [[ "$STAND" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Ungültiger Commit"; exit 1; }
+          if git ls-remote --exit-code --heads origin server > /dev/null; then
+            git fetch --no-tags origin +refs/heads/server:refs/remotes/origin/server
+            if git merge-base --is-ancestor "$STAND" refs/remotes/origin/server; then
+              echo "server enthält ${STAND:0:12} schon – nichts zu tun."
+              exit 0
+            fi
+            if ! git merge-base --is-ancestor refs/remotes/origin/server "$STAND"; then
+              echo "::error::${STAND:0:12} ist kein Nachfahre von server – server bleibt unverändert (nie --force, siehe docs/SERVER.md)."
+              exit 1
+            fi
+          else
+            echo "Den Branch server gibt es noch nicht – er wird angelegt."
+          fi
+          # ohne „+“ und ohne --force: Git lehnt alles ab, was kein fast-forward ist
+          git push origin "$STAND:refs/heads/server"
+          echo "server steht jetzt auf ${STAND:0:12} (von ${ZWEIG})."

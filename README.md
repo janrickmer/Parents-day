@@ -8,6 +8,8 @@
 
 Die Seite ist **rein statisch**. Einen eigenen Server oder eine Datenbank braucht sie nicht. Alle Daten bleiben im Browser der Lehrkraft bzw. der Eltern und in den Dateien, die sie selbst herunterladen. Einzige, freiwillige Ergänzung ist ein kleiner Dienst bei Cloudflare: Über den [digitalen Briefkasten](#digitaler-briefkasten-optional) gehen die Rückmeldungen der Eltern verschlüsselt an die Lehrkraft, und die [Cloud-Sicherung](#cloud-sicherung) bewahrt den Stand der Lehrkraft mit ihrem Passwort verschlüsselt auf.
 
+**Geplant: eigener Server.** Nach der Umstellung von Unterricks ziehen Seite und Dienst auf den eigenen IONOS-Server der Lehrkraft um – unter derselben Adresse, getrennt von Unterricks und anderen Programmen, ohne GitHub Pages und Cloudflare. Die Daten werden übernommen und auf dem Server zusätzlich verschlüsselt. Der Code dafür liegt schon im Repository (`server/`) und ändert bis zum Umzug nichts. Einzelheiten: [`docs/SERVER.md`](docs/SERVER.md).
+
 ## Ablauf
 
 1. **Registrieren** (Zugang für Lehrkräfte): Sie geben Vorname, Nachname, Geburtsdatum und E-Mail-Adresse ein, mit [Cloud-Sicherung](#cloud-sicherung) auch ein Passwort. Danach laden Sie ein PDF mit dem Registrierungscode herunter.
@@ -24,7 +26,7 @@ Die Seite ist **rein statisch**. Einen eigenen Server oder eine Datenbank brauch
 Viele Eltern tun sich schwer damit, das Rückmelde-PDF selbst per E-Mail zu verschicken. Mit dem digitalen Briefkasten klicken sie nur auf **„Absenden“**: Ihr Browser verschlüsselt die Rückmeldung Ende-zu-Ende (lesen kann sie nur die Lehrkraft) und legt sie in einem kleinen Dienst bei Cloudflare ab (Worker + D1-Datenbank, `worker/briefkasten.js`). Die Seite der Lehrkraft holt die Rückmeldungen automatisch ab und füllt die Tabelle.
 
 * Der kostenlose Tarif von Cloudflare reicht aus. Ist der Briefkasten nicht erreichbar, schicken die Eltern ihre Rückmeldung wie bisher als PDF bzw. E-Mail-Text (Notlösung).
-* Eingeschaltet wird er mit der Adresse des Workers in `js/config.js` (`MAILBOX_URL`) und bei `connect-src` in `index.html`. Im Repository ist `https://parentsday-briefkasten.feindt.workers.dev` eingetragen. Ist `MAILBOX_URL` leer, bleibt alles wie vor dem Briefkasten (dann auch ohne Cloud-Sicherung).
+* Eingeschaltet wird er mit der Adresse des Workers in `js/config.js` (`CLOUDFLARE_URL`, daraus `MAILBOX_URL`) und bei `connect-src` in `index.html`. Im Repository ist `https://parentsday-briefkasten.feindt.workers.dev` eingetragen. Ist die Adresse leer, bleibt alles wie vor dem Briefkasten (dann auch ohne Cloud-Sicherung). Auf dem eigenen Server spricht die Seite den Dienst unter ihrer eigenen Adresse an.
 * Unter „Weitere Einstellungen“ sehen Lehrkräfte den Zustand ihres Briefkastens, prüfen die Verbindung und leeren ihn nach dem Elternsprechtag.
 * Der Schlüssel zum Briefkasten liegt im Browser der Lehrkraft, in ihrem Zwischenstand und – verschlüsselt – in ihrer Cloud-Sicherung. **Ohne Cloud-Sicherung speichern Sie deshalb nach den ersten Elternbriefen einen Zwischenstand** – nur damit lassen sich die Rückmeldungen auch auf einem anderen Gerät oder nach dem Löschen der Browserdaten lesen.
 
@@ -41,7 +43,7 @@ Mit dem Briefkasten-Dienst gibt es auch die **Cloud-Sicherung**: Der komplette S
 * Beim Abmelden können Lehrkräfte „Meine Daten von diesem Gerät entfernen“ wählen. „Alle Daten in diesem Browser löschen“ lädt vorher offene Änderungen hoch und entfernt nur die Daten in diesem Browser; die Cloud-Sicherung bleibt erhalten. Ist der Stand des Geräts nicht vollständig gesichert, warnt der Dialog. Ein Gerät, das nach einem nicht mehr gültigen Passwort fragt, lässt sich mit „Nicht mehr verwenden“ von der Sicherung lösen.
 * Passwort ändern und die Sicherung löschen geht unter „Weitere Einstellungen“, beides nur mit dem Passwort. Beim Ändern zieht der Stand in eine neue Sicherung um; die alte wird gelöscht oder bekommt den Hinweis „umgezogen“, und die anderen Geräte fragen einmal nach dem neuen Passwort. Nach dem Löschen fragen die anderen Geräte nach dem Passwort („Passwort nötig“ bzw. nach der Anmeldung „Passwort eingeben“); an neuen Geräten meldet sich die Lehrkraft dann wieder mit Registrierungs-PDF oder Registrierungscode an. „Passwort vergessen?“ legt an einem Gerät, das noch verbunden ist, einfach ein neues Passwort fest; an einem anderen Gerät richtet es eine neue Sicherung ein, die mit dem Stand dieses Geräts beginnt (Geräte mit der alten verbindet man dort mit „Mit neuem Passwort verbinden“). Auf der Anmeldeseite führt „Passwort vergessen?“ zur Anmeldung mit dem Registrierungscode; ein neues Passwort legt man danach wie beschrieben fest.
 * Gegen das Ausprobieren von Passwörtern zählt der Dienst Versuche, eine Sicherung zu öffnen oder anzulegen, je Lehrkraft (höchstens 10 je Stunde und Anschluss, 30 am Tag) und begrenzt neue Sicherungen je Anschluss (20 bzw. 5 Millionen Zeichen am Tag). Erfolgreiches Öffnen zählt nicht; eine Anmeldung mit falschem Passwort zählt als Fehlversuch. Geräte, die schon verbunden sind, gleichen ohne Zählung weiter ab. Wer Namen und Geburtsdatum einer Lehrkraft kennt, kann ihre Versuche eines Tages aufbrauchen und so das Öffnen – auch die Anmeldung mit Passwort – auf neuen Geräten bis zum nächsten Tag sperren (anmelden kann sie sich dann mit Registrierungs-PDF oder Registrierungscode) – lesen oder ändern kann er nichts. Sicherungen, die nach dem Einrichten nie genutzt wurden, werden nach 30 Tagen gelöscht, alle anderen nach 400 Tagen ohne Nutzung. Schutz, Grenzen und Restrisiken im Einzelnen: [`docs/BRIEFKASTEN.md`](docs/BRIEFKASTEN.md#cloud-sicherung-der-lehrkräfte).
-* Bestehende Briefkästen brauchen dafür die neue Fassung von `worker/briefkasten.js` (`/v1/health` meldet `"sync":3`) – siehe [Worker aktualisieren](docs/BRIEFKASTEN.md#worker-aktualisieren). Empfohlen ist außerdem das Secret `IP_HASH_KEY`: Dann lassen sich die gespeicherten Hashwerte der IP-Adressen auch mit Zugriff auf die Datenbank keiner Adresse zuordnen.
+* Bestehende Briefkästen brauchen dafür die neue Fassung von `worker/briefkasten.js` (`/v1/health` meldet `"sync":3`) – siehe [Worker aktualisieren](docs/BRIEFKASTEN.md#worker-aktualisieren). Empfohlen ist außerdem das Secret `IP_HASH_KEY` (nur bei Cloudflare; der eigene Server braucht es nicht): Dann lassen sich die gespeicherten Hashwerte der IP-Adressen auch mit Zugriff auf die Datenbank keiner Adresse zuordnen.
 
 ## Codes
 
@@ -57,25 +59,28 @@ Der **Termin-Schlüssel** im Elternbrief passt nur zu den Codes dieses Briefs, a
 
 ## Veröffentlichen
 
-Die Seite braucht nur einen Webspace, der Dateien ausliefert. Einen Build-Schritt gibt es nicht.
+Die Seite braucht nur einen Webspace, der Dateien ausliefert. Einen Build-Schritt gibt es dafür nicht (nur für den eigenen Server, siehe unten).
 
-**GitHub Pages:**
-1. Unter *Settings → Pages* bei *Source* „Deploy from a branch“, den Branch `main` und den Ordner `/ (root)` wählen.
+**GitHub Pages** (so läuft ParentsDay heute):
+1. Unter *Settings → Pages* bei *Source* „Deploy from a branch“, den Branch und den Ordner `/ (root)` wählen. Veröffentlicht wird der Standard-Branch `claude/parentsday-portal-qwf6m6`: **Jeder Push dorthin ist sofort online.**
 2. Als *Custom domain* `parentsday.janrickmer.de` eintragen (steht auch in der Datei `CNAME`). Beim DNS-Anbieter zeigt der `CNAME`-Eintrag `parentsday` auf `janrickmer.github.io`.
 3. Sobald GitHub das Zertifikat ausgestellt hat, unter *Settings → Pages* „Enforce HTTPS“ aktivieren.
 
-**Anderer Webspace:** Alle Dateien (ohne `node_modules/` und `tests/`) in das Webverzeichnis der Subdomain kopieren. Stellen Sie `404.html` als Fehlerseite ein, z. B. mit `ErrorDocument 404 /404.html`. Dann führen abgetippte Adressen ohne „#“ (z. B. `/eltern`) zur richtigen Seite. GitHub Pages macht das automatisch.
+**Anderer Webspace:** Alle Dateien (ohne `node_modules/` und `tests/`) in das Webverzeichnis der Subdomain kopieren – nicht das Ergebnis von `npm run build`, das ist die Fassung für den eigenen Server. Stellen Sie `404.html` als Fehlerseite ein, z. B. mit `ErrorDocument 404 /404.html`. Dann führen abgetippte Adressen ohne „#“ (z. B. `/eltern`) zur richtigen Seite. GitHub Pages macht das automatisch.
 
 `index.html` enthält eine strenge Content-Security-Policy. Fremde Skripte, Inline-Skripte und Inline-Stile blockiert der Browser.
 
 Die Adresse, die in Elternbriefe und QR-Codes gedruckt wird, steht in `js/config.js` (`PUBLIC_URL`).
 
+**Künftig: eigener Server.** Nach grünen Tests rückt der Workflow `.github/workflows/ausrollen.yml` den Branch `server` auf den getesteten Commit vor (nur vorwärts). Sobald ParentsDay auf dem eigenen Server eingetragen ist, holt der Server diesen Branch, baut die Seite mit `server/build.mjs` und rollt sie aus; Änderungen am Server-Code (`server/`, `worker/`, `package.json`, `package-lock.json`) warten dort auf die Freigabe der Lehrkraft. Bis dahin holt niemand den Branch. Ablauf, Umzug und Zurückrollen: [`docs/SERVER.md`](docs/SERVER.md).
+
 ## Entwicklung
 
 ```bash
 npm install          # nur für die Browser-Tests (Playwright)
-npm start            # http://localhost:8080
-npm test             # Unit-Tests der Kernlogik
+npm run build        # Seite für den eigenen Server nach public/ bauen
+npm start            # danach: Seite samt Dienst auf http://localhost:8080 (Daten in .daten/)
+npm test             # Unit-Tests der Kernlogik und des Servers
 npm run test:e2e     # Browser-Tests (Chromium)
 ```
 
@@ -85,7 +90,9 @@ Weitere Unterlagen:
 
 * [`docs/ARCHITEKTUR.md`](docs/ARCHITEKTUR.md): Aufbau, Datenmodell und Datenfluss
 * [`docs/ANFORDERUNGEN.md`](docs/ANFORDERUNGEN.md): ursprüngliche Anforderungen und getroffene Entscheidungen
-* [`docs/BRIEFKASTEN.md`](docs/BRIEFKASTEN.md): digitalen Briefkasten und Cloud-Sicherung bei Cloudflare einrichten, aktualisieren und betreiben
+* [`docs/BRIEFKASTEN.md`](docs/BRIEFKASTEN.md): digitalen Briefkasten und Cloud-Sicherung bei Cloudflare einrichten, aktualisieren und betreiben (bis zum Umzug)
+* [`docs/SERVER.md`](docs/SERVER.md): ParentsDay auf dem eigenen Server – Laufzeit, Verschlüsselung, Ausrollen, Umzug, Zurück, geplanter Schutz im Browser
+* [`CLAUDE.md`](CLAUDE.md): Regeln für die Arbeit an diesem Repository
 
 ## Lizenzen
 

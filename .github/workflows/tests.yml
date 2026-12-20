@@ -13,7 +13,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 22.24.0
           cache: npm
       - uses: actions/setup-python@v5
         with:
@@ -23,6 +23,15 @@ jobs:
           npm ci
           npx playwright install --with-deps chromium
           pip install pymupdf
+      # Für den Kompatibilitätstest (tests/unit/server-compat.test.mjs): der zuletzt ausgerollte Stand. Vor dem ersten
+      # Ausrollen gibt es den Branch noch nicht – dann wird der Test übersprungen.
+      - name: Vorigen Server-Stand holen
+        run: |
+          if git ls-remote --exit-code --heads origin server > /dev/null; then
+            git fetch --no-tags --depth=1 origin +refs/heads/server:refs/remotes/origin/server
+          else
+            echo "Den Branch server gibt es noch nicht."
+          fi
       - name: Unit-Tests
         run: npm test
       - name: Browser-Tests

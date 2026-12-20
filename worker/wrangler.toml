@@ -1,5 +1,6 @@
 # Optional: Veröffentlichung per Kommandozeile (npx wrangler deploy im Ordner worker/).
 # Die Einrichtung über das Cloudflare-Dashboard ist in docs/BRIEFKASTEN.md beschrieben.
+# Gilt nur für den Betrieb bei Cloudflare bis zum Umzug auf den eigenen Server (docs/SERVER.md); dort liest niemand diese Datei.
 name = "parentsday-briefkasten"
 main = "briefkasten.js"
 compatibility_date = "2026-09-01"

@@ -4,12 +4,25 @@
 export const PUBLIC_URL = 'https://parentsday.janrickmer.de';
 
 /**
- * Adresse des digitalen Briefkastens (Cloudflare Worker, siehe docs/BRIEFKASTEN.md), z. B.
- * 'https://parentsday-briefkasten.<name>.workers.dev'. Leer = kein Briefkasten: Eltern schicken ihre
- * Rückmeldung dann als PDF bzw. E-Mail-Text. Die Adresse muss auch in index.html bei connect-src stehen
- * (`npm test` prüft das).
+ * Adresse des Cloudflare-Dienstes für digitalen Briefkasten und Cloud-Sicherung (Worker, siehe docs/BRIEFKASTEN.md), z. B.
+ * 'https://parentsday-briefkasten.<name>.workers.dev'. Gilt überall, wo die Seite ohne die Markierung des eigenen Servers
+ * ausgeliefert wird – also auf GitHub Pages. Leer = kein Briefkasten: Eltern schicken ihre Rückmeldung dann als PDF bzw.
+ * E-Mail-Text. Die Adresse muss auch in index.html bei connect-src stehen (`npm test` prüft das).
  */
-export const MAILBOX_URL = 'https://parentsday-briefkasten.feindt.workers.dev';
+const CLOUDFLARE_URL = 'https://parentsday-briefkasten.feindt.workers.dev';
+
+/**
+ * Eigener Server: Die dort gebaute index.html trägt <meta name="parentsday-dienst" content="eigen"> (server/build.mjs fügt
+ * sie beim Bauen ein, zusammen mit connect-src 'self'). Dann läuft der Dienst unter derselben Adresse wie die Seite.
+ * Ohne die Markierung (GitHub Pages, Node ohne document) bleibt alles beim Cloudflare-Dienst.
+ */
+export const OWN_SERVICE = typeof document !== 'undefined' && document.querySelector('meta[name="parentsday-dienst"]')?.content === 'eigen';
+
+/**
+ * Adresse des Dienstes für digitalen Briefkasten und Cloud-Sicherung – ohne „/v1“ und ohne Schrägstrich am Ende.
+ * Ein Modulwert: Ein schon geöffneter Tab behält seine Adresse, bis er neu geladen wird.
+ */
+export const MAILBOX_URL = OWN_SERVICE ? location.origin : CLOUDFLARE_URL;
 
 /** Anzeigename – immer mit großem „D“. */
 export const APP_NAME = 'ParentsDay';
